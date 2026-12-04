@@ -3,8 +3,6 @@ plugins {
 	id 'maven-publish'
 }
 
-// The plugin is resolved through settings.gradle to the compatible 1.17.20 Loom artifact.
-
 version = project.mod_version
 group = project.maven_group
 
@@ -42,6 +40,7 @@ def madokuModuleNames = [
 	"levels",
 	"mobs",
 	"pets",
+	"quests",
 	"utility",
 	"hud",
 	"compat"
@@ -80,9 +79,24 @@ sourceSets {
 			srcDirs = ["src/main/client"] + madokuModuleSourceDirs("client")
 		}
 		resources {
-			srcDirs = ["src/main/client/resources"]
+			// Reuse the filtered aggregate resources used by the unified mod jar.
+			srcDirs = [sourceSets.main.output.resourcesDir]
 		}
 	}
+}
+
+tasks.named("processClientResources") {
+	dependsOn("processResources")
+}
+
+tasks.matching { it.name == "sourcesJar" }.configureEach {
+	dependsOn("processResources")
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.named("jar") {
+	// Main and client source sets share the same processed aggregate resources.
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 tasks.register("validateMadokuModuleBoundaries") {
@@ -146,6 +160,17 @@ tasks.register("validateMadokuModuleBoundaries") {
 				}
 			}
 		}
+		def forbiddenCompatImplementationImport = ~/^\s*import\s+madoku\.craft\.java\.(mob\.(MobEntityManager|MadokuMobManager|MobIndicatorClient)|attributes\.(MadokuAttributesManager|MadokuAttributesClient)|hud\.HudPayloadManager|core\.season\.ClientSeasonalPrecipitationState)\s*;/
+		fileTree("modules/compat/src/main").matching { include "**/*.java" }.files.each { File sourceFile ->
+			sourceFile.eachLine { String line, int lineNumber ->
+				if (line ==~ forbiddenCompatImplementationImport) {
+					errors << "Compat must use a public API instead of an implementation import at ${sourceFile}: ${lineNumber}: ${line.trim()}"
+				}
+				if (line.contains("BuiltInRegistries")) {
+					errors << "Compat must use a registry API helper instead of BuiltInRegistries at ${sourceFile}: ${lineNumber}: ${line.trim()}"
+				}
+			}
+		}
 
 		File hudBuildFile = file("modules/hud/build.gradle")
 		if (hudBuildFile.isFile() && hudBuildFile.text.contains("madoku-craft-attributes")) {
@@ -185,7 +210,7 @@ tasks.register("validateMadokuModuleBoundaries") {
 			}
 		}
 
-		def forbiddenCoreImport = ~/^\s*import\s+madoku\.craft\.java\.(attributes|items|farming|ecosystem|levels|mob|pet|hud|compat|entity|utility)\./
+		def forbiddenCoreImport = ~/^\s*import\s+madoku\.craft\.java\.(attributes|items|farming|ecosystem|levels|mob|pet|quests|hud|compat|entity|utility)\./
 		fileTree("modules/core/src/main").matching { include "**/*.java" }.files.each { File sourceFile ->
 			sourceFile.eachLine { String line, int lineNumber ->
 				if (line ==~ forbiddenCoreImport) {
@@ -248,9 +273,6 @@ java {
 	// If you remove this line, sources will not be generated.
 	withSourcesJar()
 
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(21)
-	}
 
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21

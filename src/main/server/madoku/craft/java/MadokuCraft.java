@@ -1,21 +1,29 @@
 package madoku.craft.java;
 
+import madoku.craft.java.attributes.MadokuAttributesInitializer;
 import madoku.craft.java.attributes.MadokuAttributesManager;
+import madoku.craft.java.compat.MadokuCompatInitializer;
 import madoku.craft.java.compat.MadokuCompatManager;
+import madoku.craft.java.core.MadokuCoreInitializer;
 import madoku.craft.java.core.MadokuCoreManager;
 import madoku.craft.java.core.json.JSONAPIManager;
-import madoku.craft.java.utility.smelting.MadokuUtilityManager;
-import madoku.craft.java.core.time.TimeAPIManager;
-import madoku.craft.java.mob.MadokuMobManager;
+import madoku.craft.java.core.module.MadokuModuleLifecycleManager;
+import madoku.craft.java.ecosystem.MadokuEcosystemInitializer;
 import madoku.craft.java.ecosystem.MadokuEcosystemManager;
+import madoku.craft.java.farming.MadokuFarmingInitializer;
 import madoku.craft.java.farming.MadokuFarmingManager;
+import madoku.craft.java.items.MadokuItemsInitializer;
 import madoku.craft.java.items.ItemsAPIManager;
-import madoku.craft.java.items.MadokuItemsManager;
+import madoku.craft.java.levels.MadokuLevelsInitializer;
 import madoku.craft.java.levels.MadokuLevelsManager;
+import madoku.craft.java.mob.MadokuMobsInitializer;
+import madoku.craft.java.mob.MobAPIManager;
+import madoku.craft.java.pet.MadokuPetsInitializer;
 import madoku.craft.java.pet.PetAPIManager;
-import madoku.craft.java.pet.MadokuPetManager;
+import madoku.craft.java.quests.MadokuQuestsInitializer;
+import madoku.craft.java.utility.MadokuUtilityInitializer;
+import madoku.craft.java.utility.smelting.MadokuUtilityManager;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
@@ -24,19 +32,22 @@ public class MadokuCraft implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		MadokuCoreManager.initialize();
-		MadokuUtilityManager.initialize();
-		MadokuMobManager.initialize();
-		MadokuItemsManager.initialize();
-		MadokuFarmingManager.initialize();
-		MadokuEcosystemManager.initialize();
-		MadokuAttributesManager.initialize();
-		MadokuLevelsManager.initialize();
-		MadokuPetManager.initialize();
-		MadokuCompatManager.initialize();
-		EntitySleepEvents.ALLOW_RESETTING_TIME.register(TimeAPIManager::shouldAllowResettingTime);
+		MadokuModuleLifecycleManager lifecycle = MadokuModuleLifecycleManager.server();
+		MadokuQuestsInitializer questsModule = new MadokuQuestsInitializer();
+		lifecycle.register(new MadokuCoreInitializer());
+		lifecycle.register(new MadokuUtilityInitializer());
+		lifecycle.register(new MadokuMobsInitializer());
+		lifecycle.register(new MadokuItemsInitializer());
+		lifecycle.register(new MadokuFarmingInitializer());
+		lifecycle.register(new MadokuEcosystemInitializer());
+		lifecycle.register(new MadokuAttributesInitializer());
+		lifecycle.register(new MadokuLevelsInitializer());
+		lifecycle.register(new MadokuPetsInitializer());
+		lifecycle.register(questsModule);
+		lifecycle.register(new MadokuCompatInitializer());
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			lifecycle.reset(questsModule.id());
 			MadokuFarmingManager.reset();
 			MadokuEcosystemManager.reset();
 			MadokuUtilityManager.reset();
@@ -58,12 +69,15 @@ public class MadokuCraft implements ModInitializer {
 			ItemsAPIManager.onServerStarted(server);
 			MadokuAttributesManager.onServerStarted(server);
 			PetAPIManager.onServerStarted(server);
-			MadokuMobManager.onServerStarted(server);
+			MobAPIManager.onServerStarted(server);
 			MadokuCompatManager.onServerStarted(server);
+			questsModule.loadPersistedData(server);
+			questsModule.onServerStarted(server);
 		});
 
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			MadokuCoreManager.onServerStopping(server);
+			questsModule.onServerStopping(server);
 		});
 
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -73,7 +87,9 @@ public class MadokuCraft implements ModInitializer {
 			MadokuCoreManager.reset();
 			MadokuUtilityManager.onServerStopped(server);
 			MadokuUtilityManager.reset();
-			MadokuMobManager.onServerStopped();
+			MobAPIManager.onServerStopped();
+			questsModule.onServerStopped(server);
+			lifecycle.reset(questsModule.id());
 			MadokuAttributesManager.reset();
 			MadokuLevelsManager.reset();
 			PetAPIManager.reset();
@@ -85,13 +101,16 @@ public class MadokuCraft implements ModInitializer {
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			MadokuCoreManager.onServerTick(server);
-			MadokuFarmingManager.onServerTick(server);
+			if (lifecycle.isRunning(questsModule.id())) {
+				questsModule.onServerTick(server);
+			}
 			MadokuEcosystemManager.onServerTick(server);
+			MadokuFarmingManager.onServerTick(server);
 			MadokuAttributesManager.onServerTick(server);
 			ItemsAPIManager.onServerTick(server);
 			PetAPIManager.onServerTick(server);
 			MadokuCoreManager.autosavePersistedData(server);
-			MadokuMobManager.onServerTick(server);
+			MobAPIManager.onServerTick(server);
 			MadokuCompatManager.onServerTick(server);
 			MadokuLevelsManager.flushDirtySyncs(server);
 		});
