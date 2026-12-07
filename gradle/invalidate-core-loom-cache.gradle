@@ -1,0 +1,49 @@
+// Loom's remapped-mod cache is keyed by dependency coordinates and can retain
+// an older Core jar when Core changes without a version change. Track Core's
+// source/resource inputs and remove only Core's generated remapped entries when
+// those inputs change.
+
+def coreInputs = files(
+	file("../core/src"),
+	file("../core/gradle.properties")
+)
+
+def cacheStamp = layout.buildDirectory.file("madoku-core-loom-cache.stamp")
+
+def invalidateCoreLoomCache = tasks.register("invalidateCoreLoomCache") {
+	inputs.files(coreInputs)
+	outputs.file(cacheStamp)
+
+	doLast {
+		def cacheRoots = [
+			file(".gradle/loom-cache/remapped_mods"),
+			file("build/loom-cache/remapped_mods")
+		]
+
+		cacheRoots.each { cacheRoot ->
+			if (cacheRoot.exists()) {
+				def coreEntries = []
+				cacheRoot.eachFileRecurse { candidate ->
+					if (candidate.name.contains("madoku-craft-core")) {
+						coreEntries << candidate
+					}
+				}
+				delete(coreEntries)
+			}
+		}
+
+		def stampFile = cacheStamp.get().asFile
+		stampFile.parentFile.mkdirs()
+		stampFile.text = "Core Loom cache invalidated for changed inputs."
+	}
+}
+
+tasks.matching { task ->
+	task.name == "build" ||
+	task.name == "jar" ||
+	task.name == "remapJar" ||
+	task.name == "remapSourcesJar" ||
+	task.name.startsWith("run")
+}.configureEach {
+	dependsOn(invalidateCoreLoomCache)
+}

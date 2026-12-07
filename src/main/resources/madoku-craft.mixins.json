@@ -154,6 +154,7 @@
     "mob.ServerExplosionPlayerDamageMixin",
     "core.ServerClockManagerMixin",
     "core.ServerLevelActiveChunkTickMixin",
+    "core.TimeCommandFeedbackMixin",
     "pet.ServerEntityPetUpdateIntervalMixin",
     "core.ServerPlayerSleepTimeMixin",
     "pet.ServerPlayerTeleportPetMixin",

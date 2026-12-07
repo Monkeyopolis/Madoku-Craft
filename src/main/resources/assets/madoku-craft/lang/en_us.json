@@ -1,4 +1,5 @@
 {
+  "message.madoku-craft.time.set.absolute": "Set the time to %s",
   "entity.madoku-craft.hag": "Hag",
   "item.madoku-craft.hag_spawn_egg": "Hag Spawn Egg",
   "item.madoku-craft.essence": "Essence",
