@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "core.AbstractContainerMenuModificationContextMixin",
+    "core.AnvilEnchantCompatibilityMixin",
     "core.ApplyBonusCountFortuneMixin",
     "core.BaseContainerBlockEntityModificationMixin",
     "mob.AbstractArrowDamageMixin",
@@ -61,6 +62,8 @@
 	"farming.LevelFarmingBlockChangeMixin",
     "item.ItemBuiltInRegistryHolderAccessor",
     "item.ItemComponentsAccessor",
+	"item.CraftingMenuFoodSyncMixin",
+	"item.FuelValuesMixin",
 	"item.FoodStatusEffectDurationMixin",
 	"inventory.SlotAccessor",
     "pet.ItemCostEggVariantsMixin",
@@ -71,6 +74,7 @@
     "core.PlayerInventoryRecipeUnlockMixin",
     "itemstack.ItemStackCodecMixin",
     "itemstack.ItemStackDurabilityLoreMixin",
+	"itemstack.PatchedDataComponentMapAccessor",
     "itemstack.ItemStackUnbreakingMixin",
     "farming.ItemStackFarmingMixin",
     "quests.AbstractContainerMenuQuestCollectMixin",
@@ -172,6 +176,8 @@
   ],
 	"client": [
 	  "core.KeyMappingAccessor",
+	  "core.ClientLevelTimeMixin",
+	  "core.ClientLevelDataAccessor",
 	  "mob.CreeperRendererMixin",
 	  "mob.EndermanRendererMixin",
 	  "mob.LivingEntityRenderStateMixin",
