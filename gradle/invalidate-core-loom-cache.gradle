@@ -1,0 +1,50 @@
+// Loom's remapped-mod cache is keyed by dependency coordinates and can retain
+// an older Core jar when Core changes without a version change. Track Core's
+// source/resource inputs and refresh Gradle's dependency transforms when those
+// inputs change, without deleting artifacts while the current build is using
+// them.
+
+import java.security.MessageDigest
+
+def coreInputs = files(
+	file("../core/src"),
+	file("../core/gradle.properties")
+)
+
+def cacheStamp = layout.buildDirectory.file("madoku-core-loom-cache.stamp")
+def coreFingerprint = {
+	def digest = MessageDigest.getInstance("SHA-256")
+	coreInputs.asFileTree.files.toList().sort { left, right ->
+		left.absolutePath <=> right.absolutePath
+	}.each { inputFile ->
+		digest.update(inputFile.absolutePath.getBytes("UTF-8"))
+		digest.update(inputFile.bytes)
+	}
+	digest.digest().encodeHex().toString()
+}()
+
+def stampFile = cacheStamp.get().asFile
+def coreInputsChanged = !stampFile.isFile() || stampFile.text.trim() != coreFingerprint
+if (coreInputsChanged) {
+	gradle.startParameter.refreshDependencies = true
+}
+
+def invalidateCoreLoomCache = tasks.register("invalidateCoreLoomCache") {
+	inputs.files(coreInputs)
+	outputs.file(cacheStamp)
+
+	doLast {
+		stampFile.parentFile.mkdirs()
+		stampFile.text = coreFingerprint
+	}
+}
+
+tasks.matching { task ->
+	task.name == "build" ||
+	task.name == "jar" ||
+	task.name == "remapJar" ||
+	task.name == "remapSourcesJar" ||
+	task.name.startsWith("run")
+}.configureEach {
+	dependsOn(invalidateCoreLoomCache)
+}
